@@ -1,4 +1,4 @@
-// Waitlist flow for /join/: Google sign-in → five questions → place in line + referral link.
+// Google sign-in reserves a place. Answers are optional and saved separately.
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
 // Public values: safe in the browser. Row-level security protects the data.
@@ -14,7 +14,8 @@ const form = root.querySelector('form');
 const stepLabel = document.querySelector('[data-steplabel]');
 const googleBtn = root.querySelector('[data-google]');
 const gisError = root.querySelector('[data-gerror]');
-let signedIn = false;
+let memberId, generation = 0;
+let profileComplete = false;
 
 // ---------- saved channel / referral / path ----------
 function read() { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } }
@@ -31,7 +32,7 @@ function remember() {
 }
 
 // ---------- UI helpers ----------
-const LABELS = { signin: 'Step 1 of 3 · Sign in', form: 'Step 2 of 3 · About you', done: 'Step 3 of 3 · Done' };
+const LABELS = { signin:'Join the waitlist', saving:'Signing in', retry:'Check your spot', form:'You’re on the waitlist', done:'Your invitation' };
 function show(name) {
   for (const s of steps) s.hidden = s.dataset.step !== name;
   if (stepLabel) stepLabel.textContent = LABELS[name];
@@ -98,9 +99,16 @@ function next() {
 
 // ---------- screens ----------
 async function showDone() {
-  const { data, error } = await supabase.rpc('my_status');
+  const request = ++generation;
+  root.querySelector('[data-sharing]').hidden = true;
+  root.querySelector('[data-reload]').hidden = true;
+  root.querySelector('[data-resume]').hidden = profileComplete;
+  show('done');
+  const { data, error } = await supabase.rpc('my_status').abortSignal(AbortSignal.timeout(15000));
+  if (request !== generation) return;
   const s = Array.isArray(data) ? data[0] : data;
-  if (!error && s) {
+  if (!error && s?.referral_code && s.queue_position != null) {
+    root.querySelector('[data-sharing]').hidden = false;
     const link = `${location.origin}/?ref=${s.referral_code}`;
     root.querySelector('[data-pos]').textContent = `#${s.queue_position}`;
     root.querySelector('[data-link]').value = link;
@@ -111,21 +119,34 @@ async function showDone() {
     const msg = `I just joined Vaeryx, an AI that calls you for 10 minutes a day to practise speaking. Join with my link: ${link}`;
     root.querySelector('[data-wa]').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
     root.querySelector('[data-li]').href = `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}`;
-  }
-  show('done');
+  } else root.querySelector('[data-reload]').hidden = false;
 }
 
-async function route(session) {
-  signedIn = !!session;
+async function route(session, fresh = false) {
+  const request = ++generation;
+  memberId = session?.user.id;
+  profileComplete = false;
+  form.reset();
+  count.textContent = '0';
+  busy(form.querySelector('[type=submit]'), false, 'Save profile');
   if (!session) { show('signin'); return; }
+  show('saving');
   const meta = session.user.user_metadata || {};
   const first = (meta.full_name || meta.name || '').split(' ')[0];
   root.querySelector('[data-hi]').textContent = first ? `Hi ${first}.` : 'Hi.';
   root.querySelector('[data-email]').textContent = session.user.email || '';
   root.querySelector('[data-done-email]').textContent = session.user.email ? `Signed in as ${session.user.email}` : '';
-  const { data: row } = await supabase.from('waitlist').select('id').eq('id', session.user.id).maybeSingle();
-  if (row) { await showDone(); return; }
   const saved = read();
+  const device = matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop';
+  const {data, error} = await supabase.rpc('join_waitlist', {
+    p_src: saved.src || null, p_ref: saved.ref || null, p_device: fresh ? device : null
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (generation !== request) return;
+  if (error || typeof data !== 'boolean') { show('retry'); return; }
+  // A later account on this browser must not inherit this member's invite.
+  write({});
+  profileComplete = data;
+  if (profileComplete) return showDone();
   if (saved.path && !form.goal.value) form.goal.value = saved.path;
   root.querySelector('[data-hi]').textContent = first ? `Hi ${first}.` : 'Hi.';
   show('form');
@@ -179,25 +200,27 @@ async function finishGoogleSignIn() {
   if (!saved.state || back.get('state') !== saved.state) return fail('That sign-in link expired. Please try again.');
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: back.get('id_token'), nonce: saved.nonce });
   if (error) return fail('Google sign-in did not finish. Please try again.');
-  logSignIn();
-}
-
-// One row per sign-in (the server stamps who and when). Never blocks the form.
-function logSignIn() {
-  const s = read();
-  const device = matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop';
-  supabase.from('signins').insert({ src: s.src || null, ref: s.ref || null, device })
-    .then(({ error }) => { if (error) console.warn('sign-in log skipped', error.code); });
+  return true;
 }
 
 // ---------- wire up ----------
 remember();
 googleBtn.addEventListener('click', googleSignIn);
+root.querySelector('[data-later]').onclick = () => {
+  if (!form.querySelector('[type=submit]').disabled) showDone();
+};
+root.querySelector('[data-reload]').onclick = showDone;
+root.querySelector('[data-resume]').onclick = () => { generation++; show('form'); };
+root.querySelector('[data-retry]').onclick = async () => {
+  const {data} = await supabase.auth.getSession();
+  await route(data.session, freshSignIn);
+};
 
 for (const b of root.querySelectorAll('[data-signout]')) b.addEventListener('click', async () => {
   await supabase.auth.signOut();
   show('signin');
-  signedIn = false;
+  memberId = null;
+  generation++;
   busy(googleBtn, false, 'Continue with Google');
 });
 
@@ -228,28 +251,28 @@ form.addEventListener('submit', async e => {
   formError('');
   if (!valid('phone')) { formError('That number looks off. Try something like +92 300 1234567, or leave it empty.'); return; }
   const btn = form.querySelector('button[type=submit]');
-  busy(btn, true, 'Joining…');
-  const s = read();
+  const request = generation;
+  busy(btn, true, 'Saving…');
   const goal = form.goal.value;
   const lang = form.language.value === 'other' ? form.language_other.value.trim() : form.language.value;
-  const { error } = await supabase.from('waitlist').insert({
-    goal,
-    language: goal === 'language' ? lang : null,
-    scary_moment: form.scary_moment.value,
-    country: form.country.value.trim(),
-    city: form.city.value.trim() || null,
-    motivation: form.motivation.value.trim() || null,
-    whatsapp: form.whatsapp.value.trim() || null,
-    src: s.src || null,
-    ref: s.ref || null
-  });
-  if (error && error.code !== '23505') {
-    busy(btn, false, 'Join the waitlist');
+  const { error } = await supabase.rpc('complete_waitlist_profile', {
+    p_goal: goal,
+    p_language: goal === 'language' ? lang : null,
+    p_moment: form.scary_moment.value,
+    p_country: form.country.value.trim(),
+    p_city: form.city.value.trim() || null,
+    p_motivation: form.motivation.value.trim() || null,
+    p_whatsapp: form.whatsapp.value.trim() || null
+  }).abortSignal(AbortSignal.timeout(15000));
+  if (request !== generation) return;
+  if (error) {
+    busy(btn, false, 'Save profile');
     formError(error.code === '23514'
       ? 'Please check your answers. The WhatsApp number should look like +92 300 1234567.'
-      : 'Something went wrong. Please try again in a moment.');
+      : 'Your spot is saved, but your answers weren’t. Please retry.');
     return;
   }
+  profileComplete = true;
   await showDone();
 });
 
@@ -261,11 +284,12 @@ copyBtn.addEventListener('click', async () => {
   setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
 });
 
-await finishGoogleSignIn();
+const freshSignIn = await finishGoogleSignIn();
 const { data } = await supabase.auth.getSession();
-await route(data.session);
+await route(data.session, freshSignIn);
 supabase.auth.onAuthStateChange((event, session) => {
-  if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') setTimeout(() => route(session), 0);
+  if (event === 'SIGNED_OUT' || (event === 'SIGNED_IN' && session.user.id !== memberId))
+    setTimeout(() => route(session), 0);
 });
 // Back/forward cache: never leave the button stuck on "Opening Google…".
 addEventListener('pageshow', () => busy(googleBtn, false, 'Continue with Google'));
