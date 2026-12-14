@@ -3,6 +3,7 @@ import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js
 // Public values: safe in the browser. Row-level security protects the data.
 const SUPABASE_URL = 'https://dheczpwxzlyajxkgnqnf.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_PK2zPh8uIWsEoEH4WzcJSg_bv_RrM3_';
+const GOOGLE_CLIENT_ID = '179520695091-jhubie27kbqoh0gvkqmjd88753fugie8.apps.googleusercontent.com';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const root = document.querySelector('[data-wl]');
@@ -87,7 +88,79 @@ async function init() {
   const returning = saved.returning;
   if (returning) { delete saved.returning; write(saved); }
 
+  // Google's own sign-in (popup on this page). Google shows "continue to vaeryx.com",
+  // not the Supabase address. The redirect button is only a fallback.
   const googleBtn = root.querySelector('[data-google]');
+  const gisSlot = root.querySelector('[data-gis]');
+  const gisError = root.querySelector('[data-gerror]');
+  let gisReady = false;
+
+  async function makeNonce() {
+    const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
+    const hashed = [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+    return [nonce, hashed];
+  }
+
+  function renderGis() {
+    const light = document.documentElement.dataset.theme === 'light';
+    gisSlot.replaceChildren();
+    google.accounts.id.renderButton(gisSlot, {
+      type: 'standard', theme: light ? 'outline' : 'filled_black', size: 'large',
+      text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
+      width: Math.min(400, Math.max(240, Math.round(gisSlot.clientWidth || 400)))
+    });
+  }
+
+  async function setupGis() {
+    if (!window.google?.accounts?.id) return;
+    const [nonce, hashed] = await makeNonce();
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      nonce: hashed,
+      context: 'signup',
+      ux_mode: 'popup',
+      auto_select: false,
+      itp_support: true,
+      use_fedcm_for_prompt: true,
+      callback: async res => {
+        gisError.hidden = true;
+        const { data, error: err } = await supabase.auth.signInWithIdToken({
+          provider: 'google', token: res.credential, nonce
+        });
+        if (err) {
+          gisError.textContent = 'Google sign-in did not finish. Please try again.';
+          gisError.hidden = false;
+          setupGis();
+          return;
+        }
+        await route(data.session);
+        document.getElementById('waitlist')?.scrollIntoView({ behavior: 'smooth' });
+      }
+    });
+    gisSlot.hidden = false;
+    googleBtn.hidden = true;
+    renderGis();
+    gisReady = true;
+    // If Google refuses to draw its button (origin not allowed, blocked), use the fallback.
+    setTimeout(() => {
+      if (gisSlot.querySelector('iframe')?.offsetHeight) return;
+      gisReady = false;
+      gisSlot.hidden = true;
+      googleBtn.hidden = false;
+    }, 3500);
+  }
+
+  const gisScript = document.createElement('script');
+  gisScript.src = 'https://accounts.google.com/gsi/client';
+  gisScript.async = true;
+  gisScript.onload = setupGis;
+  gisScript.onerror = () => { googleBtn.hidden = false; };
+  document.head.append(gisScript);
+  setTimeout(() => { if (!gisReady) googleBtn.hidden = false; }, 5000);
+  new MutationObserver(() => { if (gisReady) renderGis(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
   async function signIn() {
     busy(googleBtn, true, 'Opening Google…');
     write({ ...read(), returning: true });
@@ -99,7 +172,8 @@ async function init() {
   }
   googleBtn.addEventListener('click', signIn);
 
-  // Every "Join" button on the page: signed out → straight to Google; signed in → scroll to the form.
+  // Every "Join" button on the page: scroll to the card. Signed out → also open
+  // Google's sign-in prompt (or the redirect fallback if Google's script is blocked).
   document.addEventListener('click', async e => {
     const link = e.target.closest('a[href^="#waitlist"]');
     if (!link) return;
@@ -109,17 +183,17 @@ async function init() {
       write({ ...read(), path });
       if (form && !form.hidden) { form.goal.value = path; syncGoal(); }
     }
+    document.getElementById('waitlist')?.scrollIntoView({ behavior: 'smooth' });
     const { data } = await supabase.auth.getSession();
-    if (data.session) {
-      document.getElementById('waitlist')?.scrollIntoView({ behavior: 'smooth' });
-    } else {
-      signIn();
-    }
+    if (data.session) return;
+    if (gisReady) google.accounts.id.prompt();
+    else signIn();
   });
 
   root.querySelector('[data-signout]').addEventListener('click', async () => {
     await supabase.auth.signOut();
     show('signin');
+    if (gisReady) { google.accounts.id.disableAutoSelect(); setupGis(); }
   });
 
   form.addEventListener('change', e => { if (e.target.name === 'goal') syncGoal(); });

@@ -177,3 +177,6 @@
 @media (prefers-reduced-motion: reduce) {
   .vx-choice, .vx-choice:hover { transition: none; translate: none }
 }
+.vx-card [hidden] { display: none !important }
+.vx-gis { display: flex; justify-content: center; min-height: 44px; color-scheme: normal }
+.vx-gerror { margin: 10px 0 0; text-align: center }
