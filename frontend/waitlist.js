@@ -37,6 +37,7 @@ const LABELS = { signin: 'Step 1 of 3 · Sign in', form: 'Step 2 of 3 · About y
 function show(name) {
   for (const s of steps) s.hidden = s.dataset.step !== name;
   if (stepLabel) stepLabel.textContent = LABELS[name];
+  document.body.dataset.stage = name;
 }
 function formError(msg) {
   const el = root.querySelector('[data-error]');
@@ -47,10 +48,54 @@ function busy(btn, on, label) {
   btn.disabled = on;
   if (label) btn.querySelector('span').textContent = label;
 }
-function syncGoal() {
-  const goal = form.goal.value;
-  root.querySelector('[data-lang]').hidden = goal !== 'language';
-  form.language.required = goal === 'language';
+// ---------- one question at a time ----------
+const questions = [...form.querySelectorAll('[data-q]')];
+let qIndex = 0;
+function order() {
+  const list = ['goal', 'language', 'moment', 'place', 'why', 'phone'];
+  return form.goal.value === 'language' ? list : list.filter(q => q !== 'language');
+}
+function goTo(i) {
+  const ids = order();
+  qIndex = Math.max(0, Math.min(i, ids.length - 1));
+  const id = ids[qIndex];
+  for (const q of questions) q.hidden = q.dataset.q !== id;
+  const pad = n => String(n).padStart(2, '0');
+  form.querySelector('[data-qcount]').textContent = `${pad(qIndex + 1)} / ${pad(ids.length)}`;
+  form.querySelector('[data-bar]').style.width = `${((qIndex + 1) / ids.length) * 100}%`;
+  formError('');
+  const current = form.querySelector(`[data-q="${id}"]`);
+  const focusEl = current.querySelector('input:checked, input:not([type=radio]):not([hidden]), textarea');
+  if (focusEl && qIndex > 0) focusEl.focus({ preventScroll: true });
+}
+function valid(id) {
+  if (id === 'goal') return !!form.goal.value;
+  if (id === 'language') {
+    const v = form.language.value;
+    return !!v && (v !== 'other' || form.language_other.value.trim().length > 0);
+  }
+  if (id === 'moment') return !!form.scary_moment.value;
+  if (id === 'place') return form.country.value.trim().length >= 2;
+  if (id === 'phone') {
+    const v = form.whatsapp.value.trim();
+    return !v || /^\+?[0-9 ()-]{7,20}$/.test(v);
+  }
+  return true;
+}
+function syncButtons() {
+  const id = order()[qIndex];
+  const current = form.querySelector(`[data-q="${id}"]`);
+  const next = current.querySelector('[data-next]');
+  if (next) next.disabled = !valid(id);
+  const skip = form.querySelector('[data-skip]');
+  skip.textContent = form.motivation.value.trim() ? 'Continue' : 'Skip';
+  form.language_other.hidden = form.language.value !== 'other';
+}
+function next() {
+  const id = order()[qIndex];
+  if (!valid(id)) return;
+  goTo(qIndex + 1);
+  syncButtons();
 }
 
 // ---------- screens ----------
@@ -83,8 +128,10 @@ async function route(session) {
   if (row) { await showDone(); return; }
   const saved = read();
   if (saved.path && !form.goal.value) form.goal.value = saved.path;
-  syncGoal();
+  root.querySelector('[data-hi]').textContent = first ? `Hi ${first}.` : 'Hi.';
   show('form');
+  goTo(0);
+  syncButtons();
 }
 
 // ---------- Google sign-in (on this page, so Google names vaeryx.com) ----------
@@ -164,7 +211,24 @@ root.querySelector('[data-signout]').addEventListener('click', async () => {
   if (gisReady) { google.accounts.id.disableAutoSelect(); setupGis(); }
 });
 
-form.addEventListener('change', e => { if (e.target.name === 'goal') syncGoal(); });
+// Picking a card or chip moves on by itself ("Other" waits for typing).
+form.addEventListener('change', e => {
+  syncButtons();
+  const auto = { goal: true, scary_moment: true, language: e.target.value !== 'other' };
+  if (e.target.type === 'radio' && auto[e.target.name]) setTimeout(next, 260);
+  if (e.target.name === 'language' && e.target.value === 'other') form.language_other.focus({ preventScroll: true });
+});
+form.addEventListener('input', syncButtons);
+form.addEventListener('click', e => {
+  if (e.target.closest('[data-next]')) next();
+  if (e.target.closest('[data-back]')) { goTo(qIndex - 1); syncButtons(); }
+});
+form.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.target.tagName === 'TEXTAREA') return;
+  if (order()[qIndex] === 'phone') return; // Enter submits on the last question
+  e.preventDefault();
+  next();
+});
 
 const count = root.querySelector('[data-count]');
 form.motivation.addEventListener('input', () => { count.textContent = `${form.motivation.value.length}/500`; });
@@ -172,19 +236,20 @@ form.motivation.addEventListener('input', () => { count.textContent = `${form.mo
 form.addEventListener('submit', async e => {
   e.preventDefault();
   formError('');
-  if (!form.reportValidity()) return;
+  if (!valid('phone')) { formError('That number looks off. Try something like +92 300 1234567, or leave it empty.'); return; }
   const btn = form.querySelector('button[type=submit]');
   busy(btn, true, 'Joining…');
   const s = read();
   const goal = form.goal.value;
+  const lang = form.language.value === 'other' ? form.language_other.value.trim() : form.language.value;
   const { error } = await supabase.from('waitlist').insert({
     goal,
-    language: goal === 'language' ? form.language.value : null,
+    language: goal === 'language' ? lang : null,
     scary_moment: form.scary_moment.value,
-    country: form.country.value,
+    country: form.country.value.trim(),
     city: form.city.value.trim() || null,
     motivation: form.motivation.value.trim() || null,
-    whatsapp: form.whatsapp.value.trim(),
+    whatsapp: form.whatsapp.value.trim() || null,
     src: s.src || null,
     ref: s.ref || null
   });

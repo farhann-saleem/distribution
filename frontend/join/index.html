@@ -34,36 +34,75 @@
 </div>
 
 <form class="vx-step vx-form" data-step="form" hidden novalidate>
-<div class="vx-who"><p><b data-hi>Hi.</b> <span data-email></span></p><button type="button" class="vx-link" data-signout>Not you?</button></div>
+<div class="vx-formtop"><span class="vx-qcount" data-qcount>01 / 05</span><span class="vx-acct"><span data-email></span><button type="button" class="vx-link" data-signout>Not you?</button></span></div>
+<div class="vx-progress" aria-hidden="true"><i data-bar></i></div>
 
-<fieldset class="vx-field">
-<legend>What do you want to practise?</legend>
+<section class="vx-q" data-q="goal">
+<h3 class="vx-qt"><span class="vx-hi" data-hi>Hi.</span> What do you want to practise?</h3>
+<p class="vx-qs">Pick one. You can change it later.</p>
 <div class="vx-choices">
-<label class="vx-choice"><input type="radio" name="goal" value="language" required><img src="/k/research-128.webp" alt="" width="44" height="44"><span><b>A new language</b><small>Everyday conversations, any language</small></span></label>
-<label class="vx-choice"><input type="radio" name="goal" value="work" required><img src="/k/developer-128.webp" alt="" width="44" height="44"><span><b>My work, out loud</b><small>Explaining code, GSoC calls, interviews</small></span></label>
+<label class="vx-choice"><input type="radio" name="goal" value="language"><img src="/k/research-128.webp" alt="" width="44" height="44"><span><b>A new language</b><small>Everyday conversations, any language</small></span></label>
+<label class="vx-choice"><input type="radio" name="goal" value="work"><img src="/k/developer-128.webp" alt="" width="44" height="44"><span><b>My work, out loud</b><small>Explaining code, GSoC calls, interviews</small></span></label>
 </div>
-</fieldset>
+<div class="vx-nav"><span></span><button type="button" class="k-btn dark vx-next" data-next>Continue</button></div>
+</section>
 
-<label class="vx-field" data-lang hidden><span>Which language?</span>
-<select name="language"><option value="">Choose a language</option><option>English</option><option>Arabic</option><option>German</option><option>Chinese</option><option>French</option><option>Spanish</option><option>Turkish</option><option>Japanese</option><option>Korean</option><option>Other</option></select></label>
+<section class="vx-q" data-q="language" hidden>
+<h3 class="vx-qt">Which language?</h3>
+<p class="vx-qs">The one you want to speak on your calls.</p>
+<div class="vx-chips">
+<label class="vx-chip"><input type="radio" name="language" value="English"><span>English</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="Arabic"><span>Arabic</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="German"><span>German</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="Chinese"><span>Chinese</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="French"><span>French</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="Spanish"><span>Spanish</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="Turkish"><span>Turkish</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="Japanese"><span>Japanese</span></label>
+<label class="vx-chip"><input type="radio" name="language" value="other"><span>Other</span></label>
+</div>
+<input class="vx-input vx-other" name="language_other" type="text" maxlength="40" placeholder="Which one?" hidden>
+<div class="vx-nav"><button type="button" class="vx-link" data-back>← Back</button><button type="button" class="k-btn dark vx-next" data-next>Continue</button></div>
+</section>
 
-<label class="vx-field"><span>Which moment scares you most?</span>
-<select name="scary_moment" required><option value="">Choose one</option><option value="job_interview">A job interview</option><option value="gsoc_mentor_call">A GSoC or mentor call</option><option value="explaining_code">Explaining my code</option><option value="daily_standup">A daily standup</option><option value="talking_to_strangers">Talking to strangers</option><option value="other">Something else</option></select></label>
+<section class="vx-q" data-q="moment" hidden>
+<h3 class="vx-qt">Which moment scares you most?</h3>
+<p class="vx-qs">Your first calls start there.</p>
+<div class="vx-chips">
+<label class="vx-chip"><input type="radio" name="scary_moment" value="job_interview"><span>A job interview</span></label>
+<label class="vx-chip"><input type="radio" name="scary_moment" value="gsoc_mentor_call"><span>A GSoC or mentor call</span></label>
+<label class="vx-chip"><input type="radio" name="scary_moment" value="explaining_code"><span>Explaining my code</span></label>
+<label class="vx-chip"><input type="radio" name="scary_moment" value="daily_standup"><span>A daily standup</span></label>
+<label class="vx-chip"><input type="radio" name="scary_moment" value="talking_to_strangers"><span>Talking to strangers</span></label>
+<label class="vx-chip"><input type="radio" name="scary_moment" value="other"><span>Something else</span></label>
+</div>
+<div class="vx-nav"><button type="button" class="vx-link" data-back>← Back</button><button type="button" class="k-btn dark vx-next" data-next>Continue</button></div>
+</section>
 
+<section class="vx-q" data-q="place" hidden>
+<h3 class="vx-qt">Where are you from?</h3>
+<p class="vx-qs">So we call at a sensible time.</p>
 <div class="vx-row">
-<label class="vx-field"><span>Country</span>
-<select name="country" required><option>Pakistan</option><option>India</option><option>Bangladesh</option><option>United Arab Emirates</option><option>Saudi Arabia</option><option>Qatar</option><option>United Kingdom</option><option>United States</option><option>Canada</option><option>Germany</option><option>Turkey</option><option>Egypt</option><option>Nigeria</option><option>Indonesia</option><option>Other</option></select></label>
-<label class="vx-field"><span>City <i>optional</i></span><input name="city" type="text" maxlength="60" autocomplete="address-level2" placeholder="Lahore"></label>
+<label class="vx-field"><span>Country</span><input class="vx-input" name="country" type="text" maxlength="60" autocomplete="country-name" value="Pakistan"></label>
+<label class="vx-field"><span>City <i>optional</i></span><input class="vx-input" name="city" type="text" maxlength="60" autocomplete="address-level2" placeholder="Lahore"></label>
 </div>
+<div class="vx-nav"><button type="button" class="vx-link" data-back>← Back</button><button type="button" class="k-btn dark vx-next" data-next>Continue</button></div>
+</section>
 
-<label class="vx-field"><span>Why do you want this? <i>optional</i></span>
-<textarea name="motivation" rows="3" maxlength="500" placeholder="In my GSoC call I could write the code, but I couldn't explain it."></textarea><small class="vx-count" data-count>0/500</small></label>
+<section class="vx-q" data-q="why" hidden>
+<h3 class="vx-qt">Why do you want this? <i class="vx-opt">optional</i></h3>
+<p class="vx-qs">One line is plenty. We read every answer.</p>
+<label class="vx-field"><textarea class="vx-input" name="motivation" rows="3" maxlength="500" placeholder="In my GSoC call I could write the code, but I couldn't explain it."></textarea><small class="vx-count" data-count>0/500</small></label>
+<div class="vx-nav"><button type="button" class="vx-link" data-back>← Back</button><button type="button" class="k-btn dark vx-next" data-next data-skip>Skip</button></div>
+</section>
 
-<label class="vx-field"><span>WhatsApp number</span>
-<input name="whatsapp" type="tel" required inputmode="tel" autocomplete="tel" maxlength="20" pattern="\+?[0-9 ()\-]{7,20}" placeholder="+92 300 1234567"><small>We'll call you here. No spam.</small></label>
-
+<section class="vx-q" data-q="phone" hidden>
+<h3 class="vx-qt">Want the first call on WhatsApp? <i class="vx-opt">optional</i></h3>
+<p class="vx-qs">Leave your number and we'll call you when early access opens. Otherwise we'll email you.</p>
+<input class="vx-input" name="whatsapp" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" placeholder="+92 300 1234567">
 <p class="vx-error" data-error role="alert" hidden></p>
-<button class="k-btn dark full vx-btn" type="submit"><span>Join the waitlist</span></button>
+<div class="vx-nav"><button type="button" class="vx-link" data-back>← Back</button><button type="submit" class="k-btn dark vx-next"><span>Join the waitlist</span></button></div>
+</section>
 </form>
 
 <div class="vx-step vx-done" data-step="done" hidden>
