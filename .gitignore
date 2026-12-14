@@ -9,3 +9,8 @@ node_modules/
 ASSIGNMENT.md
 VAERYX_LANDING_BRIEF.md
 .claude/
+
+# secrets: never commit
+client_secret*.json
+*.pem
+*service_role*
