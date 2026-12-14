@@ -87,15 +87,34 @@ async function init() {
   const returning = saved.returning;
   if (returning) { delete saved.returning; write(saved); }
 
-  root.querySelector('[data-google]').addEventListener('click', async e => {
-    const btn = e.currentTarget;
-    busy(btn, true, 'Opening Google…');
+  const googleBtn = root.querySelector('[data-google]');
+  async function signIn() {
+    busy(googleBtn, true, 'Opening Google…');
     write({ ...read(), returning: true });
     const { error: err } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: location.origin + location.pathname }
     });
-    if (err) { busy(btn, false, 'Continue with Google'); alert('Google sign-in did not start. Please try again.'); }
+    if (err) { busy(googleBtn, false, 'Continue with Google'); alert('Google sign-in did not start. Please try again.'); }
+  }
+  googleBtn.addEventListener('click', signIn);
+
+  // Every "Join" button on the page: signed out → straight to Google; signed in → scroll to the form.
+  document.addEventListener('click', async e => {
+    const link = e.target.closest('a[href^="#waitlist"]');
+    if (!link) return;
+    e.preventDefault();
+    const path = (link.getAttribute('href').match(/path=(language|work)/) || [])[1];
+    if (path) {
+      write({ ...read(), path });
+      if (form && !form.hidden) { form.goal.value = path; syncGoal(); }
+    }
+    const { data } = await supabase.auth.getSession();
+    if (data.session) {
+      document.getElementById('waitlist')?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      signIn();
+    }
   });
 
   root.querySelector('[data-signout]').addEventListener('click', async () => {
