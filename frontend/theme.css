@@ -251,3 +251,4 @@ textarea.vx-input { height: auto; min-height: 104px; padding: 13px 14px 26px; li
   .vx-q { animation: none }
   .vx-progress i, .vx-chip span { transition: none }
 }
+.vx-switch { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft) }

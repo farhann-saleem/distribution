@@ -124,6 +124,7 @@ async function route(session) {
   const first = (meta.full_name || meta.name || '').split(' ')[0];
   root.querySelector('[data-hi]').textContent = first ? `Hi ${first}.` : 'Hi.';
   root.querySelector('[data-email]').textContent = session.user.email || '';
+  root.querySelector('[data-done-email]').textContent = session.user.email ? `Signed in as ${session.user.email}` : '';
   const { data: row } = await supabase.from('waitlist').select('id').eq('id', session.user.id).maybeSingle();
   if (row) { await showDone(); return; }
   const saved = read();
@@ -204,7 +205,7 @@ async function redirectSignIn() {
 remember();
 googleBtn.addEventListener('click', redirectSignIn);
 
-root.querySelector('[data-signout]').addEventListener('click', async () => {
+for (const b of root.querySelectorAll('[data-signout]')) b.addEventListener('click', async () => {
   await supabase.auth.signOut();
   show('signin');
   signedIn = false;
