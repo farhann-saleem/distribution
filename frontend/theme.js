@@ -5,6 +5,22 @@
   } catch {}
 
   document.addEventListener('DOMContentLoaded', () => {
+    // Follow the incoming navbar mascot without running a second animation clock.
+    const mascots = document.querySelector('.nav-mascots');
+    const icon = document.querySelector('link[rel="icon"]');
+    if (mascots && icon) {
+      const original = icon.href;
+      const motion = matchMedia('(prefers-reduced-motion: reduce)');
+      function syncIcon(event) {
+        if (event.animationName === 'nav-mascot' && !motion.matches) {
+          icon.href = event.target.src;
+        }
+      }
+      mascots.addEventListener('animationstart', syncIcon);
+      mascots.addEventListener('animationiteration', syncIcon);
+      motion.addEventListener('change', () => { icon.href = original; });
+    }
+
     const button = document.querySelector('.theme-toggle');
     function label() {
       button.title = root.dataset.theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode';
