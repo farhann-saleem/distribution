@@ -203,8 +203,67 @@ async function finishGoogleSignIn() {
   return true;
 }
 
+// ---------- in-app browsers ----------
+// LinkedIn, Instagram, Facebook, TikTok… open links in their own built-in browser,
+// and Google refuses to sign anyone in there (403 disallowed_useragent). Instead of
+// letting people hit that error, ask them to open the page in Chrome / Safari.
+function inAppBrowser() {
+  const ua = navigator.userAgent || '';
+  const apps = [
+    ['LinkedIn', /LinkedInApp/i], ['Instagram', /Instagram/i], ['Facebook', /FBAN|FBAV|FB_IAB|FB4A|FBIOS/i],
+    ['Messenger', /Messenger/i], ['TikTok', /musical_ly|BytedanceWebview|TikTok/i], ['Snapchat', /Snapchat/i],
+    ['Threads', /Barcelona/i], ['LINE', /\bLine\//i]
+  ];
+  for (const [name, re] of apps) if (re.test(ua)) return name;
+  if (/Android/i.test(ua) && /; wv\)/.test(ua)) return 'this app';               // Android WebView
+  if (/iPhone|iPad|iPod/i.test(ua) && !/Safari\//.test(ua) && !navigator.standalone) return 'this app'; // iOS WebView
+  return null;
+}
+
+function setupInApp(app) {
+  const box = root.querySelector('[data-inapp]');
+  const ua = navigator.userAgent || '';
+  const ios = /iPhone|iPad|iPod/i.test(ua), android = /Android/i.test(ua);
+  // Chrome / Safari don't share this app's storage, so carry channel + referral in the link.
+  const saved = read(), q = new URLSearchParams();
+  for (const k of ['src', 'ref', 'path']) if (saved[k]) q.set(k, saved[k]);
+  const url = location.origin + '/join/' + (q.size ? '?' + q : '');
+  const open = box.querySelector('[data-inapp-open]');
+  const hint = box.querySelector('[data-inapp-hint]');
+  box.querySelector('[data-inapp-name]').textContent = app === 'this app' ? 'this app' : `the ${app} app`;
+  if (android) {
+    open.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;end`;
+    open.querySelector('span').textContent = 'Open in Chrome';
+    hint.textContent = 'If nothing happens, tap ⋮ at the top and choose “Open in browser”, or copy the link below.';
+  } else if (ios) {
+    open.href = 'x-safari-' + url; // iOS 17+ opens Safari directly
+    open.querySelector('span').textContent = 'Open in Safari';
+    hint.textContent = 'If nothing happens, tap ••• or the compass icon and choose “Open in Safari”, or copy the link below.';
+  } else {
+    open.hidden = true;
+    hint.textContent = 'Copy the link below and open it in Chrome or Safari.';
+  }
+  const input = box.querySelector('[data-inapp-link]');
+  input.value = url;
+  const copy = box.querySelector('[data-inapp-copy]');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(url); } catch { input.select(); document.execCommand('copy'); }
+    copy.textContent = 'Copied';
+    setTimeout(() => { copy.textContent = 'Copy'; }, 1600);
+  });
+  box.querySelector('[data-inapp-anyway]').addEventListener('click', () => toggleInApp(false));
+  toggleInApp(true);
+}
+function toggleInApp(on) {
+  root.querySelector('[data-inapp]').hidden = !on;
+  root.querySelector('[data-gsub]').hidden = on;
+  googleBtn.hidden = on;
+}
+
 // ---------- wire up ----------
 remember();
+const inApp = inAppBrowser();
+if (inApp) setupInApp(inApp);
 googleBtn.addEventListener('click', googleSignIn);
 root.querySelector('[data-later]').onclick = () => {
   if (!form.querySelector('[type=submit]').disabled) showDone();
