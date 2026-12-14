@@ -1,0 +1,109 @@
+.k .k-logo { gap: 7px; width: fit-content }
+@media (max-width: 419px) {
+  .k-nav .k-menu .k-menu-toggle { font-size: 0; gap: 0; min-width: 40px; justify-content: center }
+}
+@media (max-width: 359px) {
+  .k-nav .k-logo { font-size: 0; gap: 0 }
+}
+.k-nav { grid-template-columns: 1fr auto 1fr }
+.theme-toggle {
+  grid-column: 3;
+  justify-self: end;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+.theme-toggle:hover { color: var(--accent-text); border-color: currentColor }
+.theme-toggle:active { transform: scale(.95) }
+.moon, [data-theme="light"] .sun { display: none }
+[data-theme="light"] .moon { display: block }
+
+.k-hero h1.hl { font-size: clamp(40px, min(6.65vw, 10svh), 92px); line-height: 1.04 }
+.k-hero .hl-tile img { position: absolute; inset: 0; object-fit: contain }
+.k-hero .hl-tile.agent img { padding: .05em }
+.k-hero .hl .dim { white-space: nowrap; font-size: min(1em, calc(10.5vw - 4px)) }
+@media (prefers-reduced-motion: reduce) {
+  .k-hero .hl-tile { animation: none }
+}
+.k-hero .k-sub { font-size: clamp(18px, 1.55vw, 21px); max-width: 33em; line-height: 1.45 }
+.k-hero .k-wins li { font-size: clamp(14px, 1.2vw, 16px) }
+.k-hero .k-btn { font-size: 17px }
+.k-hero .k-mcp-pill { font-size: 16px }
+.k-hero .k-mcp-pill b { font-size: 14px }
+
+@media (max-height: 850px) and (min-width: 761px) {
+  .k-hero .k-sub, .k-hero .k-wins, .k-hero .k-hero-cta { margin-top: 16px }
+  .k-hero .k-pills { margin-bottom: 16px }
+}
+@media (max-width: 760px) {
+  .k-nav { grid-template-columns: 1fr auto auto; gap: 8px; padding-inline: 12px }
+  .k-hero h1.hl { font-size: min(calc(11.6vw - 5px), 58px) }
+  .k-hero .k-btn { font-size: 16px; padding-inline: 14px }
+  .k-hero .k-sub { max-width: 28em }
+}
+@media (max-width: 359px) {
+  .k-nav { padding-inline: 8px }
+  .k-menu .k-menu-pill .k-menu-toggle { font-size: 0; gap: 0 }
+  .k-hero .k-btn { font-size: 14px; padding-inline: 9px }
+}
+@media (min-width: 761px) and (max-height: 950px) {
+  .hr-stage .hr-intro { height: calc(100svh - min(17svh, 16vw)); padding-top: 78px }
+  .hr-stage .hr-row { bottom: 0; width: min(90svh, 100%) }
+}
+@media (max-height: 760px) {
+  .k-hero .k-sub, .k-hero .k-wins, .k-hero .k-hero-cta { margin-top: 12px }
+  .k-hero .k-pills { margin-bottom: 12px }
+  .k-hero .k-sub { font-size: 17px; line-height: 1.35 }
+}
+@media (max-height: 670px) {
+  .k-hero .k-wins { display: none }
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #fafafd;
+  --ink: #141421;
+  --muted: #505062;
+  --soft: #67677c;
+  --card: white;
+  --line: #1616311a;
+  --ring: #e4e4ef;
+  --brand-soft: #eeeeff;
+  --accent-text: #444ce7;
+  --shadow: 0 0 0 1px var(--line), 0 5px 16px #1f21550a;
+  background: var(--bg);
+}
+[data-theme="light"] {
+  body.k { background: var(--bg); color: var(--ink) }
+  .k-nav { background: #fafafde8; box-shadow: 0 1px var(--line) }
+  .k-menu-pill, .k-menu .k-menu-panel, .k-mcp-pill, .k-wins li, .k-btn.light,
+  .k-plan:not(.best), #faq .k-faq-list details, .k-foot-top {
+    color: var(--ink);
+    background: var(--card);
+    box-shadow: var(--shadow);
+  }
+  .k-burger i { background: var(--ink) }
+  .k-menu-links { border-color: var(--line) }
+  .k-menu-links a:hover, .k-foot-top .k-foot-mail:hover { color: var(--accent-text) }
+  .k-menu .k-pill-dl, .k-btn.dark {
+    background: #444ce7;
+    color: white;
+    box-shadow: 0 5px 16px #444ce72b;
+  }
+  .k-menu .k-pill-dl:hover, .k-btn.dark:hover { background: #373ec9 }
+  .k-btn.light:hover, .k-mcp-pill:hover { background: var(--brand-soft) }
+  .hl .dim { color: var(--soft) }
+  .hl-tile.agent img, .k-wins img, .k-ico img { filter: none; box-shadow: none }
+  .hr-sentence, .hr-word { color: var(--ink) }
+  .k-dark, .cs-panel { --ink: white; --muted: #ffffffbf; --soft: #ffffffa6 }
+  #faq .k-faq-list details p, .k-final .k-final-sub, .k-foot-top .k-foot-mail { color: var(--muted) }
+  #faq .k-faq-list summary:after { color: var(--accent-text); background: var(--brand-soft) }
+  #faq .k-faq-list details[open] { box-shadow: 0 0 0 1px #444ce74d, 0 10px 30px #444ce710 }
+  .k-final { color: var(--ink); background: radial-gradient(70% 60% at 50% 115%, #444ce73d, transparent), white; box-shadow: var(--shadow) }
+  .k-foot { background: var(--bg); box-shadow: none }
+}

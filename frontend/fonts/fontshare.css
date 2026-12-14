@@ -1,0 +1,30 @@
+/* Switzer */
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/fontshare-5.woff2') format('woff2'),
+       url('/fonts/fontshare-4.woff') format('woff'),
+       url('/fonts/fontshare-3.ttf') format('truetype');
+  font-weight: 400;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/fontshare-8.woff2') format('woff2'),
+       url('/fonts/fontshare-7.woff') format('woff'),
+       url('/fonts/fontshare-6.ttf') format('truetype');
+  font-weight: 500;
+  font-display: swap;
+  font-style: normal;
+}
+@font-face {
+  font-family: 'Switzer';
+  src: url('/fonts/fontshare-2.woff2') format('woff2'),
+       url('/fonts/fontshare-1.woff') format('woff'),
+       url('/fonts/fontshare-0.ttf') format('truetype');
+  font-weight: 600;
+  font-display: swap;
+  font-style: normal;
+}
+
+

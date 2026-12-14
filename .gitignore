@@ -1,0 +1,11 @@
+# OS / editor junk
+.DS_Store
+*.log
+node_modules/
+.env
+.env.*
+
+# private notes (kept local, repo is public)
+ASSIGNMENT.md
+VAERYX_LANDING_BRIEF.md
+.claude/
