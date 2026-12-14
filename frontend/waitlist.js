@@ -178,7 +178,16 @@ async function finishGoogleSignIn() {
     : 'Google sign-in did not finish. Please try again.');
   if (!saved.state || back.get('state') !== saved.state) return fail('That sign-in link expired. Please try again.');
   const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: back.get('id_token'), nonce: saved.nonce });
-  if (error) fail('Google sign-in did not finish. Please try again.');
+  if (error) return fail('Google sign-in did not finish. Please try again.');
+  logSignIn();
+}
+
+// One row per sign-in (the server stamps who and when). Never blocks the form.
+function logSignIn() {
+  const s = read();
+  const device = matchMedia('(pointer: coarse)').matches ? 'mobile' : 'desktop';
+  supabase.from('signins').insert({ src: s.src || null, ref: s.ref || null, device })
+    .then(({ error }) => { if (error) console.warn('sign-in log skipped', error.code); });
 }
 
 // ---------- wire up ----------

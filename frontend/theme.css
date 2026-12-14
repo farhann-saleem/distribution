@@ -152,7 +152,7 @@
 }
 @media (max-width: 760px) {
   .k-nav { grid-template-columns: 1fr auto auto; gap: 8px; padding-inline: 12px }
-  .k-hero h1.hl { font-size: min(calc(11.6vw - 5px), 58px) }
+  .k-hero h1.hl { font-size: min(calc(9vw - 4.5px), 58px) }
   .k-hero .k-btn { font-size: 16px; padding-inline: 14px }
   .k-hero .k-sub { max-width: 28em }
 }
@@ -363,14 +363,19 @@ textarea.vx-input { height: auto; min-height: 104px; padding: 13px 14px 26px; li
 .vx-switch { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; margin: 18px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--soft) }
 
 /* ---------- Hero: morphing word ---------- */
-.k-hero .hl-word { display: inline-block; position: relative; white-space: nowrap; vertical-align: baseline }
+/* Size the slot to the widest ending, even before the hero hydrates. */
+.k-hero .hl-word { display: inline-grid; position: relative; white-space: nowrap; vertical-align: baseline; text-align: left }
+.k-hero .hl-word::before { content: "English."; visibility: hidden }
+.k-hero .hl-word::before, .k-hero .hl-word-in { grid-area: 1 / 1; justify-self: start }
 .k-hero .hl-word-in { display: inline-block; white-space: nowrap; padding-bottom: .06em; margin-bottom: -.06em;
   background: linear-gradient(90deg, #444ce7, #8b7bff); -webkit-background-clip: text; background-clip: text; color: transparent }
 .k-hero .hl-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap }
 .k-hero .hl-rest { white-space: nowrap }
-@media (max-width: 760px) {
-  /* Narrow screens: the word gets its own line, so the headline never jumps */
-  .k-hero .hl-rest { white-space: normal }
-  .k-hero .hl-word { display: block; width: fit-content }
-}
-.k-hero h1.hl { max-width: min(1100px, 100%) }
+.k-hero h1.hl { max-width: min(1100px, 100%); white-space: nowrap }
+/* ---------- Privacy page ---------- */
+.vx-policy { max-width: 720px }
+.vx-policy h2 { font-size: 20px; letter-spacing: -.01em; margin: 36px 0 10px; color: var(--ink) }
+.vx-policy p, .vx-policy li { color: var(--muted); line-height: 1.65; font-size: 16px }
+.vx-policy ul { padding-left: 20px; margin: 0; display: grid; gap: 8px }
+.vx-policy b { color: var(--ink); font-weight: 600 }
+.vx-policy a { color: var(--brand-light, var(--brand)) }
