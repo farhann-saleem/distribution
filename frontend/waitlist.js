@@ -13,9 +13,7 @@ const steps = [...root.querySelectorAll('[data-step]')];
 const form = root.querySelector('form');
 const stepLabel = document.querySelector('[data-steplabel]');
 const googleBtn = root.querySelector('[data-google]');
-const gisSlot = root.querySelector('[data-gis]');
 const gisError = root.querySelector('[data-gerror]');
-let gisReady = false;
 let signedIn = false;
 
 // ---------- saved channel / referral / path ----------
@@ -135,7 +133,13 @@ async function route(session) {
   syncButtons();
 }
 
-// ---------- Google sign-in (on this page, so Google names vaeryx.com) ----------
+// ---------- Google sign-in ----------
+// Straight to Google's own page with vaeryx.com as the return address, so Google
+// says "continue to vaeryx.com". No embedded Google frame (often blocked on phones),
+// no detour through the Supabase domain. Google sends back a signed ID token, and
+// Supabase verifies it (signature, audience, nonce) before creating the session.
+const OIDC_KEY = 'vaeryx-oidc';
+
 async function makeNonce() {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))));
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(nonce));
@@ -143,73 +147,49 @@ async function makeNonce() {
   return [nonce, hashed];
 }
 
-function renderGis() {
-  const light = document.documentElement.dataset.theme === 'light';
-  gisSlot.replaceChildren();
-  google.accounts.id.renderButton(gisSlot, {
-    type: 'standard', theme: light ? 'outline' : 'filled_black', size: 'large',
-    text: 'continue_with', shape: 'rectangular', logo_alignment: 'center',
-    width: Math.min(400, Math.max(240, Math.round(gisSlot.clientWidth || 400)))
-  });
-}
-
-function useFallback() {
-  gisReady = false;
-  gisSlot.hidden = true;
-  googleBtn.hidden = false;
-}
-
-async function setupGis() {
-  if (!window.google?.accounts?.id) { useFallback(); return; }
-  const [nonce, hashed] = await makeNonce();
-  google.accounts.id.initialize({
-    client_id: GOOGLE_CLIENT_ID,
-    nonce: hashed,
-    context: 'signup',
-    ux_mode: 'popup',
-    auto_select: false,
-    itp_support: true,
-    use_fedcm_for_prompt: true,
-    callback: async res => {
-      gisError.hidden = true;
-      const { data, error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: res.credential, nonce });
-      if (error) {
-        gisError.textContent = 'Google sign-in did not finish. Please try again.';
-        gisError.hidden = false;
-        setupGis();
-        return;
-      }
-      await route(data.session);
-    }
-  });
-  gisSlot.hidden = false;
-  googleBtn.hidden = true;
-  renderGis();
-  gisReady = true;
-  if (!signedIn) google.accounts.id.prompt(); // open Google's sign-in right away
-  // If Google refuses to draw its button (origin not allowed, blocked), use the fallback.
-  setTimeout(() => { if (!gisSlot.querySelector('iframe')?.offsetHeight) useFallback(); }, 3500);
-}
-
-// Fallback: full-page redirect through Supabase.
-async function redirectSignIn() {
+async function googleSignIn() {
   busy(googleBtn, true, 'Opening Google…');
-  const { error } = await supabase.auth.signInWithOAuth({
-    provider: 'google',
-    options: { redirectTo: location.origin + '/join/' }
+  const [nonce, hashed] = await makeNonce();
+  const state = crypto.randomUUID();
+  sessionStorage.setItem(OIDC_KEY, JSON.stringify({ nonce, state }));
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: location.origin + '/join/',
+    response_type: 'id_token',
+    scope: 'openid email profile',
+    nonce: hashed,
+    state,
+    prompt: 'select_account'
   });
-  if (error) { busy(googleBtn, false, 'Continue with Google'); alert('Google sign-in did not start. Please try again.'); }
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + params);
+}
+
+// Back from Google: the ID token arrives in the URL fragment.
+async function finishGoogleSignIn() {
+  if (!location.hash.includes('id_token=') && !location.hash.includes('error=')) return;
+  const back = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search);
+  let saved = {};
+  try { saved = JSON.parse(sessionStorage.getItem(OIDC_KEY)) || {}; } catch {}
+  sessionStorage.removeItem(OIDC_KEY);
+  const fail = msg => { gisError.textContent = msg; gisError.hidden = false; };
+  if (back.get('error')) return fail(back.get('error') === 'access_denied'
+    ? 'Sign-in was cancelled. Try again when you are ready.'
+    : 'Google sign-in did not finish. Please try again.');
+  if (!saved.state || back.get('state') !== saved.state) return fail('That sign-in link expired. Please try again.');
+  const { error } = await supabase.auth.signInWithIdToken({ provider: 'google', token: back.get('id_token'), nonce: saved.nonce });
+  if (error) fail('Google sign-in did not finish. Please try again.');
 }
 
 // ---------- wire up ----------
 remember();
-googleBtn.addEventListener('click', redirectSignIn);
+googleBtn.addEventListener('click', googleSignIn);
 
 for (const b of root.querySelectorAll('[data-signout]')) b.addEventListener('click', async () => {
   await supabase.auth.signOut();
   show('signin');
   signedIn = false;
-  if (gisReady) { google.accounts.id.disableAutoSelect(); setupGis(); }
+  busy(googleBtn, false, 'Continue with Google');
 });
 
 // Picking a card or chip moves on by itself ("Other" waits for typing).
@@ -272,18 +252,11 @@ copyBtn.addEventListener('click', async () => {
   setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1600);
 });
 
-new MutationObserver(() => { if (gisReady) renderGis(); })
-  .observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-
+await finishGoogleSignIn();
 const { data } = await supabase.auth.getSession();
 await route(data.session);
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === 'SIGNED_IN' || event === 'SIGNED_OUT') setTimeout(() => route(session), 0);
 });
-
-const gisScript = document.createElement('script');
-gisScript.src = 'https://accounts.google.com/gsi/client';
-gisScript.async = true;
-gisScript.onload = setupGis;
-gisScript.onerror = useFallback;
-document.head.append(gisScript);
+// Back/forward cache: never leave the button stuck on "Opening Google…".
+addEventListener('pageshow', () => busy(googleBtn, false, 'Continue with Google'));
