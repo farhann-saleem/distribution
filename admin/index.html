@@ -15,7 +15,15 @@
 <body>
   <main id="gate">
     <section class="card login">
-      <a class="brand" href="https://vaeryx.com/"><span>V</span>Vaeryx</a>
+      <a class="brand" href="https://vaeryx.com/">
+        <span class="nav-mascots" aria-hidden="true">
+          <img src="/k/developer-128.webp" width="32" height="32" alt="">
+          <img src="/k/research-128.webp" width="32" height="32" alt="">
+          <img src="/k/designer-128.webp" width="32" height="32" alt="">
+          <img src="/k/writer-128.webp" width="32" height="32" alt="">
+          <img src="/k/editor-128.webp" width="32" height="32" alt="">
+        </span>Vaeryx
+      </a>
       <img id="mascot" width="84" height="84" alt="" hidden>
       <h1 id="title">Vaeryx admin</h1>
       <p id="hint">Checking your session…</p>
@@ -26,6 +34,7 @@
         <label>Email<input id="review-email" type="email" autocomplete="username" required></label>
         <label>Password<input id="review-password" type="password" autocomplete="current-password" required></label>
         <button type="submit" class="primary">View dashboard</button>
+        <p class="review-note"><strong>For 8x reviewers</strong> Please refer to my original 8x submission for the dashboard login credentials.</p>
       </form>
       <p id="error" role="alert"></p>
       <a class="back" href="https://vaeryx.com/">← Back to Vaeryx</a>

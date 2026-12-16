@@ -32,7 +32,24 @@ button:disabled { cursor:default; opacity:.5 }
 b,strong { font-weight:500 }
 .card { min-width:0; background:var(--card); border:1px solid var(--ring); padding:20px; border-radius:14px }
 .brand { display:inline-flex; align-items:center; gap:9px; font-size:20px; letter-spacing:-.035em; font-weight:600 }
-.brand span { display:grid; place-items:center; width:28px; height:28px; background:var(--brand); color:white; border-radius:8px; font-size:19px }
+.nav-mascots { display: grid }
+.nav-mascots img { grid-area: 1 / 1 }
+.nav-mascots img:not(:first-child) { opacity: 0 }
+@media (prefers-reduced-motion: no-preference) {
+  /* Five 1.6s turns, starting with the green mascot fully visible. */
+  .nav-mascots img { animation: nav-mascot 8s ease-in-out infinite }
+  .nav-mascots img:first-child { animation-delay: -.32s }
+  .nav-mascots img:nth-child(2) { animation-delay: 1.28s }
+  .nav-mascots img:nth-child(3) { animation-delay: 2.88s }
+  .nav-mascots img:nth-child(4) { animation-delay: 4.48s }
+  .nav-mascots img:nth-child(5) { animation-delay: 6.08s }
+}
+@keyframes nav-mascot {
+  0%, 100% { opacity: 0; transform: scale(.55) rotate(-22deg) }
+  3% { opacity: 1; transform: scale(1.08) rotate(4deg) }
+  4%, 20% { opacity: 1; transform: none }
+  23% { opacity: 0; transform: scale(.55) rotate(22deg) }
+}
 #gate { display:grid; min-height:100svh; padding:24px; place-items:center }
 .login { width:min(100%,390px); text-align:center; padding:34px 28px 24px }
 #mascot { display:block; margin:34px auto 12px; transform:rotate(-6deg) }
@@ -43,7 +60,10 @@ b,strong { font-weight:500 }
 #review-login h2 { font-size:16px }
 #review-login label { display:grid; gap:6px; color:var(--muted); font-size:14px }
 #review-login input { width:100%; color:var(--ink); background:var(--bg) }
-.login:has(#review-login:not([hidden])) #mascot { width:58px; height:58px; margin:14px auto 6px }
+.login:has(#review-login:not([hidden])) #mascot { display:none }
+.login .brand { margin-bottom:14px }
+#review-login .review-note { margin:0; max-width:none; font-size:13px; line-height:1.5 }
+.review-note strong { display:block; color:var(--ink); font:600 13px var(--sans); margin-bottom:3px }
 #error { color:var(--brand-light) }
 .back { display:inline-block; margin-top:12px; font-size:14px; color:var(--muted) }
 body.light {
@@ -52,7 +72,6 @@ body.light {
   --brand-soft:#e2e4fc; color-scheme:light;
 }
 .light .primary { background:var(--ink); color:white }
-.light .brand span { color:white }
 .light option { background:var(--card) }
 #dashboard { display:grid; grid-template-columns:clamp(212px,17vw,268px) minmax(0,1fr); min-height:100svh }
 aside { position:sticky; top:0; height:100svh; background:var(--card); border-right:1px solid var(--line); padding:32px 16px 20px; display:flex; flex-direction:column; overflow:auto }
