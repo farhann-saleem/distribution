@@ -14,6 +14,9 @@ const stamp = new Intl.DateTimeFormat('en-GB', {timeZone: TIMEZONE, dateStyle:'m
 const day = new Intl.DateTimeFormat('sv-SE', {timeZone: TIMEZONE});
 const dateKey = value => value ? day.format(new Date(value)) : '';
 const dateText = value => value ? stamp.format(new Date(value)) : '';
+const reviewDate = new Intl.DateTimeFormat('en-GB',{timeZone:TIMEZONE,dateStyle:'medium'});
+let reviewing = false;
+const displayDate = value => reviewing ? reviewDate.format(new Date(value)) : dateText(value);
 const percent = (n,d) => (d ? +(100*n/d).toFixed(1) : 0) + '%';
 const joined = p => p.joined_at != null;
 const complete = p => joined(p) && !!p.goal;
@@ -73,6 +76,9 @@ async function finishGoogleSignIn(back) {
 // Invalidate pending responses as well as removing the visible data.
 function clearPrivate() {
   generation++;
+  reviewing = false;
+  $('review-login').hidden = true;
+  $('review-login').reset();
   busy = false;
   currentUser = null;
   people = [];
@@ -106,12 +112,42 @@ function screen(title, hint, actions, email = '', error = '') {
   });
 }
 function signedOut(message = '') {
-  screen('Vaeryx admin', 'Sign in with an approved Google account.', [['Continue with Google', googleSignIn]], '', message);
+  screen('Vaeryx admin', 'Use Google for team access.', [['Continue with Google', googleSignIn]], '', message);
+  $('review-login').hidden = false;
 }
+$('review-login').onsubmit = async event => {
+  event.preventDefault();
+  const submit = event.target.querySelector('button');
+  const password = $('review-password');
+  const google = $('actions').firstElementChild;
+  if (submit.disabled || google.disabled) return;
+  google.disabled = submit.disabled = true;
+  submit.textContent = 'Signing in…';
+  $('error').textContent = '';
+  try {
+    const {error} = await supabase.auth.signInWithPassword({
+      email:$('review-email').value.trim(), password:password.value
+    });
+    if (error) {
+      $('error').textContent = error.status === 429 ? 'Too many attempts. Please wait before retrying.'
+        : error.status >= 500 || !error.status ? 'Sign-in unavailable. Please retry.'
+        : 'Check your reviewer email and password.';
+      password.focus();
+      return;
+    }
+    await checkSession();
+  } catch {
+    $('error').textContent = 'Could not sign in. Check your connection and retry.';
+  } finally {
+    password.value = '';
+    google.disabled = submit.disabled = false;
+    submit.textContent = 'View dashboard';
+  }
+};
 async function signOut() {
   screen('Signing out…','',[]);
   try {
-    const {error} = await supabase.auth.signOut();
+    const {error} = await supabase.auth.signOut({scope:'local'});
     if (error) throw error;
     signedOut();
   } catch {
@@ -127,6 +163,7 @@ async function checkSession() {
     if (error) throw error;
     if (!data.session) return signedOut();
     currentUser = data.session.user;
+    reviewing = currentUser.app_metadata?.provider === 'email';
     $('hint').textContent = 'Checking admin access…';
     await refresh();
   } catch {
@@ -139,18 +176,22 @@ async function refresh() {
   busy = $('refresh').disabled = true;
   $('updated').textContent = 'Refreshing…';
   try {
-    const {data,error,status} = await supabase.rpc('admin_people').abortSignal(AbortSignal.timeout(20000));
+    // The server independently checks access to each function.
+    const {data,error,status} = await supabase.rpc(reviewing ? 'review_people' : 'admin_people').abortSignal(AbortSignal.timeout(20000));
     if (attempt !== generation) return;
     if (error?.code === '42501') {
-      screen('Not allowed', "This Google account isn't an admin.", [['Sign out',signOut]], currentUser.email);
+      screen('Not allowed', reviewing ? 'Reviewer access is missing or has expired.' : "This Google account isn't an admin.", [['Sign out',signOut]], currentUser.email);
       return;
     }
     if (status === 401) return signedOut('Your session expired. Sign in again.');
     if (error || !Array.isArray(data)) throw new Error();
     people = data;
+    $('review-note').hidden = !reviewing;
+    $('dashboard').classList.toggle('review',reviewing);
+    $('search').placeholder = reviewing ? 'Search member number' : 'Search name, email, city or motivation';
     render();
     $('account').textContent = currentUser.email;
-    const name = currentUser.user_metadata?.full_name || currentUser.email || 'Admin';
+    const name = reviewing ? 'Reviewer' : currentUser.user_metadata?.full_name || currentUser.email || 'Admin';
     $('name').textContent = name;
     $('avatar').textContent = name[0].toUpperCase();
     showPage();
@@ -206,7 +247,7 @@ function showPage() {
   }
   $('page').textContent = pages[active];
   document.title = pages[active] + ' · Vaeryx Admin';
-  $('export').hidden = active !== 'people';
+  $('export').hidden = reviewing || active !== 'people';
   const date = new Date().toLocaleDateString('en-GB',{timeZone:TIMEZONE,weekday:'long',month:'long',day:'numeric'});
   $('eyebrow').textContent = 'Waitlist · ' + date;
 }
@@ -255,7 +296,7 @@ function render() {
     const row = node('div',null,'visit');
     row.append(node('span',p.full_name || p.email || 'Unnamed'),node('span',source(p)),
       node('span',enrollment(p),joined(p)?'badge':'badge pending'),
-      node('time',p.last_signin ? relative(p.last_signin) : '—'));
+      node('time',p.last_signin ? reviewing ? displayDate(p.last_signin) : relative(p.last_signin) : '—'));
     $('recent').append(row);
   }
   if (!count) $('recent').append(node('p','No sign-ins yet. Share vaeryx.com/?src=linkedin and watch this fill up.','muted'));
@@ -410,12 +451,12 @@ function detail(p) {
   row.append(cell);
   return row;
 }
-function personRow(p) {
+function personRow(p, visibleColumns) {
   const row = node('tr',null,'person');
   const button = node('button',p.full_name || 'Unnamed');
   const open = expanded.has(p.user_id);
   button.setAttribute('aria-expanded',String(open));
-  row.onclick = () => {
+  if (!reviewing) row.onclick = () => {
     if (expanded.delete(p.user_id)) row.nextElementSibling.remove();
     else {
       expanded.add(p.user_id);
@@ -423,12 +464,15 @@ function personRow(p) {
     }
     button.setAttribute('aria-expanded',String(expanded.has(p.user_id)));
   };
-  for (const [key,,get] of columns) {
+  for (const [key,,get] of visibleColumns) {
     const value = get ? get(p) : p[key];
     const td = node('td');
-    if (key==='full_name') td.append(button);
+    if (key==='full_name') td.append(reviewing ? p.full_name : button);
     else if (key==='status') td.append(node('span',value,joined(p)?'badge':'badge pending'));
-    else if (dates.has(key) && value) td.append(node('time',dateText(value)),node('small',relative(value)));
+    else if (dates.has(key) && value) {
+      td.append(node('time',displayDate(value)));
+      if (!reviewing) td.append(node('small',relative(value)));
+    }
     else {
       td.textContent = value === '' || value == null ? '—' : value;
       if (['email','signin_count','referrals'].includes(key)) td.className='mono';
@@ -450,7 +494,8 @@ function table() {
   const read = p => dates.has(sortKey) ? Date.parse(p[sortKey]) || 0 : (get ? get(p) : p[sortKey]) ?? '';
   const numeric = dates.has(sortKey) || ['signin_count','referrals'].includes(sortKey);
   filtered.sort((a,b)=>direction*(numeric ? read(a)-read(b) : collator.compare(read(a),read(b))));
-  $('columns').replaceChildren(...columns.map(([key,title])=>{
+  const visibleColumns = reviewing ? columns.filter(([key])=>key!=='email') : columns;
+  $('columns').replaceChildren(...visibleColumns.map(([key,title])=>{
     const th = node('th');
     const active = key===sortKey;
     if (active) th.setAttribute('aria-sort',direction===1?'ascending':'descending');
@@ -459,7 +504,7 @@ function table() {
       direction = active ? -direction : 1;
       sortKey = key;
       table();
-      $('columns').children[columns.findIndex(c=>c[0]===key)].firstChild.focus({preventScroll:true});
+      $('columns').children[visibleColumns.findIndex(c=>c[0]===key)].firstChild.focus({preventScroll:true});
     };
     th.append(button);
     return th;
@@ -467,12 +512,12 @@ function table() {
   $('total').textContent = filtered.length+' of '+people.length;
   $('empty').textContent = filtered.length ? '' : people.length ? 'No matching people. Try resetting the filters.' :
     'No sign-ins yet. Share vaeryx.com/?src=linkedin and watch this fill up.';
-  $('export').disabled = !filtered.length;
-  $('rows').replaceChildren(...filtered.flatMap(personRow));
+  $('export').disabled = reviewing || !filtered.length;
+  $('rows').replaceChildren(...filtered.flatMap(p=>personRow(p,visibleColumns)));
 }
 
 function exportCsv() {
-  if (!currentUser || !filtered.length) return;
+  if (reviewing || !currentUser || !filtered.length) return;
   const fields = Object.keys(filtered[0]);
   function quote(value) {
     let text = String(value ?? '');

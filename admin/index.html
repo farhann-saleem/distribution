@@ -21,6 +21,12 @@
       <p id="hint">Checking your session…</p>
       <p id="identity" class="mono"></p>
       <div id="actions"></div>
+      <form id="review-login" method="post" hidden>
+        <h2>Assignment reviewer</h2>
+        <label>Email<input id="review-email" type="email" autocomplete="username" required></label>
+        <label>Password<input id="review-password" type="password" autocomplete="current-password" required></label>
+        <button type="submit" class="primary">View dashboard</button>
+      </form>
       <p id="error" role="alert"></p>
       <a class="back" href="https://vaeryx.com/">← Back to Vaeryx</a>
       <noscript>Enable JavaScript to sign in.</noscript>
@@ -41,6 +47,7 @@
       </div>
     </aside>
     <div class="workspace">
+    <p id="review-note" class="badge" hidden>Reviewer access · Personal details are hidden. Dates are shown by day.</p>
     <div class="toolbar">
       <div><p id="eyebrow"></p><h1 id="page" tabindex="-1"></h1></div>
       <span id="updated" role="status"></span>
