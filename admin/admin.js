@@ -188,7 +188,7 @@ async function refresh() {
     people = data;
     $('review-note').hidden = !reviewing;
     $('dashboard').classList.toggle('review',reviewing);
-    $('search').placeholder = reviewing ? 'Search member number' : 'Search name, email, city or motivation';
+    $('search').placeholder = reviewing ? 'Search name or email' : 'Search name, email, city or motivation';
     render();
     $('account').textContent = currentUser.email;
     const name = reviewing ? 'Reviewer' : currentUser.user_metadata?.full_name || currentUser.email || 'Admin';
@@ -467,7 +467,7 @@ function personRow(p, visibleColumns) {
   for (const [key,,get] of visibleColumns) {
     const value = get ? get(p) : p[key];
     const td = node('td');
-    if (key==='full_name') td.append(reviewing ? p.full_name : button);
+    if (key==='full_name') td.append(reviewing ? (p.full_name || 'Unnamed') : button);
     else if (key==='status') td.append(node('span',value,joined(p)?'badge':'badge pending'));
     else if (dates.has(key) && value) {
       td.append(node('time',displayDate(value)));
@@ -494,8 +494,7 @@ function table() {
   const read = p => dates.has(sortKey) ? Date.parse(p[sortKey]) || 0 : (get ? get(p) : p[sortKey]) ?? '';
   const numeric = dates.has(sortKey) || ['signin_count','referrals'].includes(sortKey);
   filtered.sort((a,b)=>direction*(numeric ? read(a)-read(b) : collator.compare(read(a),read(b))));
-  const visibleColumns = reviewing ? columns.filter(([key])=>key!=='email') : columns;
-  $('columns').replaceChildren(...visibleColumns.map(([key,title])=>{
+  $('columns').replaceChildren(...columns.map(([key,title])=>{
     const th = node('th');
     const active = key===sortKey;
     if (active) th.setAttribute('aria-sort',direction===1?'ascending':'descending');
@@ -504,7 +503,7 @@ function table() {
       direction = active ? -direction : 1;
       sortKey = key;
       table();
-      $('columns').children[visibleColumns.findIndex(c=>c[0]===key)].firstChild.focus({preventScroll:true});
+      $('columns').children[columns.findIndex(c=>c[0]===key)].firstChild.focus({preventScroll:true});
     };
     th.append(button);
     return th;
@@ -513,7 +512,7 @@ function table() {
   $('empty').textContent = filtered.length ? '' : people.length ? 'No matching people. Try resetting the filters.' :
     'No sign-ins yet. Share vaeryx.com/?src=linkedin and watch this fill up.';
   $('export').disabled = reviewing || !filtered.length;
-  $('rows').replaceChildren(...filtered.flatMap(p=>personRow(p,visibleColumns)));
+  $('rows').replaceChildren(...filtered.flatMap(p=>personRow(p,columns)));
 }
 
 function exportCsv() {
