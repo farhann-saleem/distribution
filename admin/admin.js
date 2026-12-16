@@ -14,9 +14,7 @@ const stamp = new Intl.DateTimeFormat('en-GB', {timeZone: TIMEZONE, dateStyle:'m
 const day = new Intl.DateTimeFormat('sv-SE', {timeZone: TIMEZONE});
 const dateKey = value => value ? day.format(new Date(value)) : '';
 const dateText = value => value ? stamp.format(new Date(value)) : '';
-const reviewDate = new Intl.DateTimeFormat('en-GB',{timeZone:TIMEZONE,dateStyle:'medium'});
 let reviewing = false;
-const displayDate = value => reviewing ? reviewDate.format(new Date(value)) : dateText(value);
 const percent = (n,d) => (d ? +(100*n/d).toFixed(1) : 0) + '%';
 const joined = p => p.joined_at != null;
 const complete = p => joined(p) && !!p.goal;
@@ -184,11 +182,8 @@ async function refresh() {
       return;
     }
     if (status === 401) return signedOut('Your session expired. Sign in again.');
-    if (error || !Array.isArray(data)) throw new Error();
+    if (error || !Array.isArray(data) || data.some(p => !p.user_id)) throw new Error();
     people = data;
-    $('review-note').hidden = !reviewing;
-    $('dashboard').classList.toggle('review',reviewing);
-    $('search').placeholder = reviewing ? 'Search name or email' : 'Search name, email, city or motivation';
     render();
     $('account').textContent = currentUser.email;
     const name = reviewing ? 'Reviewer' : currentUser.user_metadata?.full_name || currentUser.email || 'Admin';
@@ -296,7 +291,7 @@ function render() {
     const row = node('div',null,'visit');
     row.append(node('span',p.full_name || p.email || 'Unnamed'),node('span',source(p)),
       node('span',enrollment(p),joined(p)?'badge':'badge pending'),
-      node('time',p.last_signin ? reviewing ? displayDate(p.last_signin) : relative(p.last_signin) : '—'));
+      node('time',p.last_signin ? relative(p.last_signin) : '—'));
     $('recent').append(row);
   }
   if (!count) $('recent').append(node('p','No sign-ins yet. Share vaeryx.com/?src=linkedin and watch this fill up.','muted'));
@@ -456,7 +451,7 @@ function personRow(p, visibleColumns) {
   const button = node('button',p.full_name || 'Unnamed');
   const open = expanded.has(p.user_id);
   button.setAttribute('aria-expanded',String(open));
-  if (!reviewing) row.onclick = () => {
+  row.onclick = () => {
     if (expanded.delete(p.user_id)) row.nextElementSibling.remove();
     else {
       expanded.add(p.user_id);
@@ -467,11 +462,10 @@ function personRow(p, visibleColumns) {
   for (const [key,,get] of visibleColumns) {
     const value = get ? get(p) : p[key];
     const td = node('td');
-    if (key==='full_name') td.append(reviewing ? (p.full_name || 'Unnamed') : button);
+    if (key==='full_name') td.append(button);
     else if (key==='status') td.append(node('span',value,joined(p)?'badge':'badge pending'));
     else if (dates.has(key) && value) {
-      td.append(node('time',displayDate(value)));
-      if (!reviewing) td.append(node('small',relative(value)));
+      td.append(node('time',dateText(value)),node('small',relative(value)));
     }
     else {
       td.textContent = value === '' || value == null ? '—' : value;

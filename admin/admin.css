@@ -44,8 +44,6 @@ b,strong { font-weight:500 }
 #review-login label { display:grid; gap:6px; color:var(--muted); font-size:14px }
 #review-login input { width:100%; color:var(--ink); background:var(--bg) }
 .login:has(#review-login:not([hidden])) #mascot { width:58px; height:58px; margin:14px auto 6px }
-#review-note { width:fit-content; margin-bottom:18px }
-#dashboard.review .person { cursor:default }
 #error { color:var(--brand-light) }
 .back { display:inline-block; margin-top:12px; font-size:14px; color:var(--muted) }
 body.light {
